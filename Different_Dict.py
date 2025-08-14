@@ -1,183 +1,272 @@
+"""
+修改
+類型指定
+時間處理抽象
+狀態機
+將不安全的字典換掉
+
+表驅動
+線性變換
+"""
 from Constants import *
 
+class RoleImages:
+    NORMAL = pygame.image.load(IMG_ROLE_NORMAL_PATH).convert_alpha()
+    HAPPY  = pygame.image.load(IMG_ROLE_HAPPY_PATH).convert_alpha()
+    SCARED = pygame.image.load(IMG_ROLE_SCARED_PATH).convert_alpha()
+    PUSH   = pygame.image.load(IMG_ROLE_PUSH_PATH).convert_alpha()
+
+class RoleState(Enum):
+    IDLE    = "idle"
+    MOVE    = "move"
+    RETURN  = "return"
+    CONTROL = "control"
+    DROP1   = "drop1"
+    DROP2   = "drop2"
+    BOOM    = "boom"
+
 class RoleAnime:
-    ROLE_MOVE_SMOOTHING = 0.3
-    ROLE_MOVE_SNAP = 0.01
+
+    ALLOWED_TRANSITIONS = {
+        RoleState.IDLE:    [RoleState.CONTROL, RoleState.DROP1, RoleState.BOOM],
+        RoleState.MOVE:    [RoleState.IDLE],
+        RoleState.RETURN:  [RoleState.IDLE],
+        RoleState.CONTROL: [RoleState.IDLE],
+        RoleState.DROP1:   [RoleState.DROP2],
+        RoleState.DROP2:   [],
+        RoleState.BOOM:    [],
+    }
 
     def __init__(self, father) -> None:
         self.father = father
 
-        self.role_images = {
-            "normal": pygame.image.load(IMG_ROLE_NORMAL_PATH).convert_alpha(),
-            "happy" : pygame.image.load(IMG_ROLE_HAPPY_PATH).convert_alpha(),
-            "scared": pygame.image.load(IMG_ROLE_SCARED_PATH).convert_alpha(),
-            "push"  : pygame.image.load(IMG_ROLE_PUSH_PATH).convert_alpha(),
+        self.states = {
+            RoleState.IDLE:    IdleState(father),
+            RoleState.MOVE:    MoveState(father),
+            RoleState.RETURN:  IdleState(father),
+            RoleState.CONTROL: ControlState(father),
+            RoleState.DROP1:   Drop1State(father),
+            RoleState.DROP2:   Drop2State(father),
+            RoleState.BOOM:    BoomState(father),
         }
     
     def enter(self, x, y, size, tile_size, offset_x, offset_y):
-        self.draw_x = x
-        self.draw_y = y
-        self.size = size
-        self.angle = 0
+        self.self_data = [x, y, size, 0] # angle
 
-        self.tile_size = tile_size
-        self.offset_x = offset_x
-        self.offset_y = offset_y
+        self.tile_size  : int = tile_size
+        self.offset_x   : int = offset_x
+        self.offset_y   : int = offset_y
 
-        self.is_animes = {
-            "move" : False,
-            "return" : False,
-            "control" : False,
-            "drop1" : False,
-            "drop2" : False,
-            "drop3" : False,
-            "boom1" : False,
-            "boom2" : False,
-        }
+        self.remain_time : float = 0
 
-        self.img_anime_time = 0
+        self.current_state : AnimationState = self.states[RoleState.IDLE]
 
-        self.current_img = self.role_images["normal"]
-    
-    def update(self, dt):
-        if self.is_animes["control"]:
-            self.img_anime_time = max(self.img_anime_time-dt, 0)
-            if self.img_anime_time == 0: 
-                self.is_animes["control"] = False
-                self.current_img = self.role_images["normal"]
-        if self.is_animes["drop1"] and not self.is_animes["drop2"]:
-            self.img_anime_time = max(self.img_anime_time-dt, 0)
-            if self.img_anime_time == 0: 
-                self.is_animes["drop2"] = True
-                self.current_img = self.role_images["push"]
-                self.img_anime_time = 2
-        if self.is_animes["drop2"]:
-            self.img_anime_time = max(self.img_anime_time-dt, 0)
-            if self.img_anime_time == 0: 
-                self.is_animes["drop3"] = True
-                self.current_img = self.role_images["push"]
-        if self.is_animes["boom1"]:
-            self.img_anime_time = max(self.img_anime_time-dt, 0)
-            print(self.is_animes["boom1"], self.is_animes["boom2"], self.img_anime_time)
-            if self.img_anime_time == 0: 
-                self.is_animes["boom2"] = True
-                self.current_img = self.role_images["normal"]
-    
-    def control_anime(self):
-        self.is_animes["control"] = True
-        self.img_anime_time = 0.2
-        self.current_img = self.role_images["push"]
-    
-    def drop_anime(self) -> bool:
-        if self.is_animes["drop1"] and self.is_animes["drop2"] and self.is_animes["drop3"]:
-            return True
-        elif not self.is_animes["drop1"]:
-            self.is_animes["drop1"] = True
-            self.img_anime_time = 0.5
-            self.current_img = self.role_images["scared"]
-            self.is_animes["move"] = True
-        return False
-    
-    def boom_anime(self) -> bool:
-        print(self.is_animes["boom1"] and self.is_animes["boom2"])
-        if self.is_animes["boom1"] and self.is_animes["boom2"]:
-            return True
-        elif not self.is_animes["boom1"]:
-            self.is_animes["boom1"] = True
-            self.img_anime_time = 1
-            self.current_img = self.role_images["scared"]
-            self.is_animes["move"] = True
-        return False
-
-    @property
-    def is_anime(self): return any(i for i in self.is_animes.values())
-
-    def get_role_data(self, x: int, y: int, size: int) -> dict:
-        size_in_px = self.tile_size * self.size
-
-        if self.is_animes["return"]:
-            self.return_anime(x, y, size)
-
-            size_in_px = self.tile_size * self.size
-            draw_x, scale_x = self.get_axis_draw_info(x, self.draw_x, self.size, self.offset_x)
-            draw_y, scale_y = self.get_axis_draw_info(y, self.draw_y, self.size, self.offset_y)
-            draw_w = size_in_px * scale_x
-            draw_h = size_in_px * scale_y
-
-        elif self.is_animes["move"]: 
-            self.move(x, y)
-        
-            draw_x, scale_x = self.get_axis_draw_info(x, self.draw_x, self.size, self.offset_x)
-            draw_y, scale_y = self.get_axis_draw_info(y, self.draw_y, self.size, self.offset_y)
-            draw_w = size_in_px * scale_x
-            draw_h = size_in_px * scale_y
-        
-        elif self.is_animes["drop2"]:
-            self.drop()
-
-            draw_x = (self.draw_x - math.ceil(size) // 2) * self.tile_size + self.offset_x + (size-self.size)*self.tile_size/2
-            draw_y = (self.draw_y - math.ceil(size) // 2) * self.tile_size + self.offset_y + (size-self.size)*self.tile_size/2
-            draw_w = size_in_px
-            draw_h = size_in_px
-
-        elif self.is_animes["boom1"]:
-            self.boom()
-
-            draw_x = (self.draw_x - math.ceil(size) // 2) * self.tile_size + self.offset_x + (size-self.size)*self.tile_size/2
-            draw_y = (self.draw_y - math.ceil(size) // 2) * self.tile_size + self.offset_y + (size-self.size)*self.tile_size/2
-            draw_w = size_in_px
-            draw_h = size_in_px
-        
+    def set_state(self, new_state : RoleState) -> None:
+        if self.can_go_to(self.current_state.name, new_state):
+            if self.current_state:
+                self.current_state.exit()
+            self.current_state = self.states[new_state]
+            self.current_state.enter()
         else:
-            draw_x, scale_x = self.get_axis_draw_info(x, self.draw_x, self.size, self.offset_x)
-            draw_y, scale_y = self.get_axis_draw_info(y, self.draw_y, self.size, self.offset_y)
-            draw_w = size_in_px * scale_x
-            draw_h = size_in_px * scale_y
-
-        return {
-            "img" : self.current_img,
-            "x" : draw_x, 
-            "y" : draw_y, 
-            "w" : draw_w, 
-            "h" : draw_h,
-            "angle" : self.angle,
-        }
-
-    def drop(self) -> None:
-        self.angle += 10
-        self.size *= 0.9
-
-    def boom(self) -> None:
-        self.size *= 1.1
-
-    def move(self, x: int, y: int) -> None:
-        self.draw_x = self.smooth_to(self.draw_x, x)
-        self.draw_y = self.smooth_to(self.draw_y, y)
-
-        if self.draw_x == x and self.draw_y == y:
-            self.is_animes["move"] = False
+            print(f"stage: {self.current_state.name} can't change to {new_state}")
     
-    def return_anime(self, x: int, y: int, size: float) -> None:
+    def can_go_to(self, current: RoleState, target: RoleState) -> bool:
+        return target in self.ALLOWED_TRANSITIONS[current]
+    
+    def update(self, dt): self.current_state.update(dt)
+
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData: 
+        return self.current_state.get_role_data(x, y, size)
+    
+    @property
+    def is_anime(self): return self.current_state.name == RoleState.IDLE
+
+class AnimationState:
+    name    : RoleState
+    
+    def __init__(self, role: RoleAnime) -> None:
+        self.role   : RoleAnime = role
+        self.timer  : float = 0
+
+        self.tile_size = role.tile_size
+        self.offset_x = role.offset_x
+        self.offset_y = role.offset_y
+        self.self_data = role.self_data
+
+        self.current_img = RoleImages.NORMAL
+
+    def enter(self) -> None: pass
+    def update(self, dt : float) -> None: pass
+    def exit(self) -> None: pass
+
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData:
+        draw_x = (x - math.ceil(size) // 2) * self.tile_size
+        draw_y = (y - math.ceil(size) // 2) * self.tile_size
+        return RoleDrawData(
+            self.current_img, 
+            draw_x + self.offset_x, 
+            draw_y + self.offset_y, 
+            size * self.tile_size,
+            size * self.tile_size,
+            0
+        )
+    
+    def timer_tick(self, dt: float) -> bool:
+        self.remain_time = max(self.remain_time - dt, 0)
+        return self.remain_time == 0
+    
+    def get_axis_draw_info(self, target: float, current: float, size: float) -> tuple[float, float]:
+        delta = min(abs(target - current), 1.0)
+        scale = 1 - abs(delta - 0.5) * 2
+        visual_scale = 1.0 + (0.5 * scale / size)
+
+        draw_pos = (current - math.ceil(size) // 2) * self.tile_size
+        return draw_pos, visual_scale
+
+class IdleState(AnimationState):
+    name = RoleState.IDLE
+
+class MoveState(AnimationState):
+    ROLE_MOVE_SMOOTHING = 0.3
+    ROLE_MOVE_SNAP = 0.01
+
+    name = RoleState.MOVE
+
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData:
+
+        self.self_data[0] = self.smooth_to(self.self_data[0], x)
+        self.self_data[1] = self.smooth_to(self.self_data[1], y)
+
+        if self.self_data[0] == x and self.self_data[1] == y: 
+            self.role.set_state(RoleState.IDLE)
+        
+        draw_x, scale_x = self.get_axis_draw_info(x, self.self_data[0], size)
+        draw_y, scale_y = self.get_axis_draw_info(y, self.self_data[1], size)
+
+        return RoleDrawData(
+            self.current_img, 
+            draw_x + self.offset_x, 
+            draw_y + self.offset_y, 
+            size * self.tile_size * scale_x,
+            size * self.tile_size * scale_y,
+            0
+        )
+    
+    def smooth_to(self, current, target, smoothing=ROLE_MOVE_SMOOTHING, snap=ROLE_MOVE_SNAP) -> float:
+        current += (target - current) * smoothing
+        if abs(current - target) < snap:
+            return target
+        return current
+
+class ReturnState(AnimationState):
+    ROLE_MOVE_SMOOTHING = 0.3
+    ROLE_MOVE_SNAP = 0.01
+    name = RoleState.RETURN
+
+    def enter(self) -> None:
+        self.current_img = RoleImages.HAPPY
+
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData:
+
         transpot_speed = 0.1
-        self.draw_x = self.smooth_to(self.draw_x, x, transpot_speed)
-        self.draw_y = self.smooth_to(self.draw_y, y, transpot_speed)
-        self.size = self.smooth_to(self.size, size, transpot_speed)
-        self.current_img = self.role_images["happy"]
+        self.self_data[0] = self.smooth_to(self.self_data[0], x, transpot_speed)
+        self.self_data[1] = self.smooth_to(self.self_data[1], y, transpot_speed)
+        self.self_data[2] = self.smooth_to(self.self_data[2], y, transpot_speed)
 
-        if self.draw_x == x and self.draw_y == y and self.size == size:
-            self.is_animes["return"] = False
-            self.current_img = self.role_images["normal"]
+        if self.self_data[0] == x and self.self_data[1] == y and self.self_data[2] == size:
+            self.role.set_state(RoleState.IDLE)
+        
+        draw_x, scale_x = self.get_axis_draw_info(x, self.self_data[0], size)
+        draw_y, scale_y = self.get_axis_draw_info(y, self.self_data[1], size)
 
-    def smooth_to(self, current, target, smoothing=ROLE_MOVE_SMOOTHING, snap=ROLE_MOVE_SNAP):
+        return RoleDrawData(
+            self.current_img, 
+            draw_x + self.offset_x, 
+            draw_y + self.offset_y, 
+            self.self_data[2] * self.tile_size * scale_x,
+            self.self_data[2] * self.tile_size * scale_y,
+            0
+        )
+    
+    def smooth_to(self, current, target, smoothing=ROLE_MOVE_SMOOTHING, snap=ROLE_MOVE_SNAP) -> float:
         current += (target - current) * smoothing
         if abs(current - target) < snap:
             return target
         return current
     
-    def get_axis_draw_info(self, target: float, current: float, size: float, offset: float) -> tuple[float, float]:
-        delta = min(abs(target - current), 1.0)
-        scale = 1 - abs(delta - 0.5) * 2
-        visual_scale = 1.0 + (0.5 * scale / size)
+class ControlState(AnimationState):
+    name = RoleState.CONTROL
 
-        draw_pos = (current - math.ceil(size) // 2) * self.tile_size + offset
-        return draw_pos, visual_scale
+    def enter(self) -> None:
+        self.current_img = RoleImages.PUSH
+        self.remain_time = 0.2
+
+    def update(self, dt: float) -> None:
+        if self.timer_tick(dt): 
+            self.role.set_state(RoleState.IDLE)
+
+class Drop1State(AnimationState):
+    name = RoleState.DROP1
+
+    def enter(self) -> None:
+        self.current_img = RoleImages.SCARED
+        self.remain_time = 0.5
+
+    def update(self, dt: float) -> None:
+        if self.timer_tick(dt): 
+            self.role.set_state(RoleState.DROP2)
+
+class Drop2State(AnimationState):
+    name = RoleState.DROP2
+
+    def enter(self) -> None:
+        self.current_img = RoleImages.PUSH
+        self.remain_time = 2
+
+    def update(self, dt: float) -> None:
+        if self.timer_tick(dt): 
+            # restart
+            pass
+
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData:
+        self.self_data[2] *= 0.9
+        self.self_data[3] += 10
+
+        draw_x = (self.self_data[0] - math.ceil(size) // 2) * self.tile_size + (size-self.self_data[2])*self.tile_size/2
+        draw_y = (self.self_data[1] - math.ceil(size) // 2) * self.tile_size + (size-self.self_data[2])*self.tile_size/2
+
+        return RoleDrawData(
+            self.current_img, 
+            draw_x + self.offset_x, 
+            draw_y + self.offset_y, 
+            self.self_data[2] * self.tile_size,
+            self.self_data[2] * self.tile_size,
+            self.self_data[3]
+        )
+
+class BoomState(AnimationState):
+    name = RoleState.BOOM
+
+    def enter(self) -> None:
+        self.current_img = RoleImages.SCARED
+        self.remain_time = 1
+
+    def update(self, dt: float) -> None:
+        if self.timer_tick(dt): 
+            # restart
+            pass
+    
+    def get_role_data(self, x: int, y: int, size: int) -> RoleDrawData:
+        self.self_data[2] *= 1.1
+
+        draw_x = (self.self_data[0] - math.ceil(size) // 2) * self.tile_size + (size-self.self_data[2])*self.tile_size/2
+        draw_y = (self.self_data[1] - math.ceil(size) // 2) * self.tile_size + (size-self.self_data[2])*self.tile_size/2
+
+        return RoleDrawData(
+            self.current_img, 
+            draw_x + self.offset_x, 
+            draw_y + self.offset_y, 
+            self.self_data[2] * self.tile_size,
+            self.self_data[2] * self.tile_size,
+            self.self_data[3]
+        )
