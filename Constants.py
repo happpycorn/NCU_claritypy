@@ -1,8 +1,7 @@
 import math
 import pygame
 from dataclasses import dataclass
-from typing import ClassVar
-from enum import Enum
+
 
 import os
 import sys
