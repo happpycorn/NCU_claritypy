@@ -1,0 +1,47 @@
+# state type
+state : str = "state_1"
+
+# determine action
+if state == "state_1":
+    # do something
+    pass
+
+elif state == "state_2":
+    # do something
+    pass
+
+elif state == "state_3":
+    # do something
+    pass
+
+else:
+    # do something
+    pass
+
+# ============================
+
+# action define
+class AnimeState():
+
+    def enter(self) -> None: pass
+    def update(self, dt) -> None: pass
+    def get_data(self, x, y, size) -> None: pass
+
+class StateA(AnimeState):
+    # some define
+    pass
+
+class StateB(AnimeState):
+    # some define
+    pass
+
+states : dict[str, AnimeState] = {
+    "A" : StateA(),
+    "B" : StateB(),
+}
+
+# state type
+state : AnimeState = states["A"]
+
+# determine action
+state.enter()

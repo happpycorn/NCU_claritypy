@@ -1,0 +1,27 @@
+# value
+self.x : float = x
+self.y : float = y
+
+# function
+@property
+def is_anime() -> bool: pass
+
+# dict
+self.states : dict[str, AnimeState] = {
+    "A" : StateA()
+}
+
+#========================
+
+# value
+self.x = x
+self.y = y
+
+# function
+@property
+def is_anime(): pass
+
+# dict
+self.states = {
+    "A" : StateA()
+}

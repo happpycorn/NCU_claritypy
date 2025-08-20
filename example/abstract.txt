@@ -1,0 +1,34 @@
+if self.is_animes["state_1"]:
+    self.img_anime_time = max(self.img_anime_time-dt, 0)
+    if self.img_anime_time == 0:
+        # do something
+        pass
+if self.is_animes["state_2"]:
+    self.img_anime_time = max(self.img_anime_time-dt, 0)
+    if self.img_anime_time == 0: 
+        # do something
+        pass
+if self.is_animes["state_3"]:
+    self.img_anime_time = max(self.img_anime_time-dt, 0)
+    if self.img_anime_time == 0: 
+        # do something
+        pass
+
+# =========================
+
+def time_tick_control(dt):
+    self.img_anime_time = max(self.img_anime_time-dt, 0)
+    return self.img_anime_time == 0
+
+if self.is_animes["state_1"]:
+    if time_tick_control(dt):
+        # do something
+        pass
+if self.is_animes["state_2"]:
+    if time_tick_control(dt): 
+        # do something
+        pass
+if self.is_animes["state_3"]:
+    if time_tick_control(dt): 
+        # do something
+        pass

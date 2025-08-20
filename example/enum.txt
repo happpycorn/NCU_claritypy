@@ -1,0 +1,39 @@
+# define
+class RoleState(Enum):
+    IDLE    = auto()
+    MOVE    = auto()
+    RETURN  = auto()
+    CONTROL = auto()
+    DROP1   = auto()
+    DROP2   = auto()
+    BOOM    = auto()
+
+# dict
+states: dict[RoleState, AnimationState] = {
+    RoleState.IDLE:    IdleState(father),
+    RoleState.MOVE:    MoveState(father),
+    RoleState.RETURN:  IdleState(father),
+    RoleState.CONTROL: ControlState(father),
+    RoleState.DROP1:   Drop1State(father),
+    RoleState.DROP2:   Drop2State(father),
+    RoleState.BOOM:    BoomState(father),
+}
+
+# use
+state = states[RoleState.IDLE]
+
+# ============================
+
+# dict
+states: dict[str, AnimationState] = {
+    "IDLE":    IdleState(father),
+    "MOVE":    MoveState(father),
+    "RETURN":  IdleState(father),
+    "CONTROL": ControlState(father),
+    "DROP1":   Drop1State(father),
+    "DROP2":   Drop2State(father),
+    "BOOM":    BoomState(father),
+}
+
+# use
+state = states["IDLE"]
